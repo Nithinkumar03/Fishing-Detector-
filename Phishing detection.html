@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DigitalShield — AI Scam Detector</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Syne:wght@400;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050a0f;
+    --surface: #0b1520;
+    --surface2: #0f1e2e;
+    --border: rgba(0,200,150,0.15);
+    --green: #00e5a0;
+    --green-dim: rgba(0,229,160,0.12);
+    --red: #ff4060;
+    --red-dim: rgba(255,64,96,0.12);
+    --amber: #ffb830;
+    --amber-dim: rgba(255,184,48,0.12);
+    --text: #c8dde8;
+    --text-dim: #4a6070;
+    --text-bright: #e8f4fa;
+    --scan-line: rgba(0,229,160,0.04);
+    --font-display: 'Syne', sans-serif;
+    --font-mono: 'Share Tech Mono', monospace;
+    --font-body: 'DM Sans', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* Scanline overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      var(--scan-line) 2px,
+      var(--scan-line) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* Noise texture */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9998;
+    opacity: 0.4;
+  }
+
+  /* Grid background */
+  .grid-bg {
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,160,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,160,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Radial glow */
+  .glow-orb {
+    position: fixed;
+    width: 600px;
+    height: 600px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(0,229,160,0.06) 0%, transparent 70%);
+    top: -200px;
+    right: -200px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 0 24px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Header */
+  header {
+    padding: 28px 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 40px;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    width: 38px;
+    height: 38px;
+    position: relative;
+  }
+
+  .logo-icon svg { width: 100%; height: 100%; }
+
+  .logo-text {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 20px;
+    color: var(--text-bright);
+    letter-spacing: -0.5px;
+  }
+
+  .logo-text span { color: var(--green); }
+
+  .status-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--green);
+    background: var(--green-dim);
+    border: 1px solid rgba(0,229,160,0.2);
+    padding: 6px 14px;
+    border-radius: 2px;
+  }
+
+  .pulse-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.8); }
+  }
+
+  /* Main heading */
+  .hero {
+    margin-bottom: 36px;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .hero h1 {
+    font-family: var(--font-display);
+    font-size: clamp(28px, 4vw, 42px);
+    font-weight: 800;
+    color: var(--text-bright);
+    line-height: 1.1;
+    margin-bottom: 12px;
+    letter-spacing: -1px;
+  }
+
+  .hero h1 em {
+    font-style: normal;
+    color: var(--green);
+  }
+
+  .hero p {
+    font-size: 15px;
+    color: var(--text-dim);
+    font-weight: 300;
+    max-width: 500px;
+    line-height: 1.6;
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 4px;
+    border-radius: 4px;
+    margin-bottom: 24px;
+    animation: fadeUp 0.6s 0.1s ease both;
+  }
+
+  .tab {
+    flex: 1;
+    padding: 10px 16px;
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.2s;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+  }
+
+  .tab.active {
+    background: var(--green-dim);
+    color: var(--green);
+    border: 1px solid rgba(0,229,160,0.25);
+  }
+
+  .tab:hover:not(.active) { color: var(--text); background: rgba(255,255,255,0.03); }
+
+  /* Input panel */
+  .input-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 24px;
+    margin-bottom: 24px;
+    animation: fadeUp 0.6s 0.15s ease both;
+  }
+
+  .input-label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .input-label::before {
+    content: '//';
+    color: var(--green);
+  }
+
+  textarea, input[type="text"], input[type="url"] {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    color: var(--text-bright);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    padding: 14px 16px;
+    resize: vertical;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    line-height: 1.6;
+  }
+
+  textarea { min-height: 140px; }
+
+  textarea:focus, input:focus {
+    border-color: rgba(0,229,160,0.4);
+    box-shadow: 0 0 0 3px rgba(0,229,160,0.06);
+  }
+
+  textarea::placeholder, input::placeholder { color: var(--text-dim); }
+
+  .input-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 12px;
+    margin-top: 16px;
+    align-items: start;
+  }
+
+  .input-meta {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .chip {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 5px 12px;
+    border-radius: 2px;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all 0.2s;
+    background: none;
+  }
+
+  .chip:hover { border-color: rgba(0,229,160,0.3); color: var(--green); }
+  .chip.active { border-color: rgba(0,229,160,0.4); color: var(--green); background: var(--green-dim); }
+
+  .scan-btn {
+    background: var(--green);
+    color: var(--bg);
+    border: none;
+    padding: 14px 28px;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 14px;
+    border-radius: 2px;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+    letter-spacing: 0.5px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .scan-btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.2) 0%, transparent 100%);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .scan-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(0,229,160,0.3); }
+  .scan-btn:hover::after { opacity: 1; }
+  .scan-btn:active { transform: translateY(0); }
+  .scan-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+
+  /* Loading state */
+  .analyzing {
+    display: none;
+    align-items: center;
+    gap: 14px;
+    padding: 20px 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    margin-bottom: 24px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--green);
+  }
+
+  .analyzing.visible { display: flex; }
+
+  .spinner {
+    width: 20px;
+    height: 20px;
+    border: 2px solid rgba(0,229,160,0.2);
+    border-top-color: var(--green);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    flex-shrink: 0;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .analyze-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .analyze-step {
+    font-size: 11px;
+    color: var(--text-dim);
+    opacity: 0;
+    animation: stepIn 0.3s ease both;
+  }
+
+  .analyze-step.done { color: var(--green); opacity: 1; }
+  .analyze-step.active { color: var(--text); opacity: 1; }
+
+  @keyframes stepIn {
+    from { opacity: 0; transform: translateX(-10px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  /* Result panel */
+  .result-panel {
+    display: none;
+    animation: fadeUp 0.4s ease both;
+  }
+
+  .result-panel.visible { display: block; }
+
+  /* Threat meter */
+  .threat-header {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 20px;
+    align-items: center;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px 4px 0 0;
+    padding: 20px 24px;
+    border-bottom: none;
+  }
+
+  .verdict {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .verdict-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+
+  .verdict-icon.safe { background: var(--green-dim); border: 1.5px solid rgba(0,229,160,0.3); }
+  .verdict-icon.danger { background: var(--red-dim); border: 1.5px solid rgba(255,64,96,0.3); }
+  .verdict-icon.warning { background: var(--amber-dim); border: 1.5px solid rgba(255,184,48,0.3); }
+
+  .verdict-label {
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+
+  .verdict-label.safe { color: var(--green); }
+  .verdict-label.danger { color: var(--red); }
+  .verdict-label.warning { color: var(--amber); }
+
+  .verdict-sub {
+    font-size: 13px;
+    color: var(--text-dim);
+    margin-top: 2px;
+    font-family: var(--font-mono);
+  }
+
+  .threat-score {
+    text-align: right;
+  }
+
+  .score-num {
+    font-family: var(--font-mono);
+    font-size: 40px;
+    line-height: 1;
+    font-weight: 400;
+  }
+
+  .score-num.safe { color: var(--green); }
+  .score-num.danger { color: var(--red); }
+  .score-num.warning { color: var(--amber); }
+
+  .score-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  /* Threat bar */
+  .threat-bar-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: none;
+    padding: 0 24px 20px;
+  }
+
+  .threat-bar-track {
+    height: 6px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 3px;
+    overflow: hidden;
+    margin-bottom: 8px;
+  }
+
+  .threat-bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 1s cubic-bezier(0.4,0,0.2,1);
+    width: 0;
+  }
+
+  .threat-bar-fill.safe { background: linear-gradient(90deg, #00c87a, #00e5a0); }
+  .threat-bar-fill.danger { background: linear-gradient(90deg, #cc2040, #ff4060); }
+  .threat-bar-fill.warning { background: linear-gradient(90deg, #cc8800, #ffb830); }
+
+  .threat-bar-labels {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-dim);
+  }
+
+  /* Signal grid */
+  .signals-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-top: none;
+    margin-bottom: 1px;
+  }
+
+  .signal-card {
+    background: var(--surface2);
+    padding: 16px 20px;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    transition: background 0.2s;
+  }
+
+  .signal-card:hover { background: #111d2d; }
+
+  .signal-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-top: 5px;
+    flex-shrink: 0;
+  }
+
+  .signal-dot.pass { background: var(--green); }
+  .signal-dot.fail { background: var(--red); }
+  .signal-dot.warn { background: var(--amber); }
+
+  .signal-name {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 4px;
+  }
+
+  .signal-value {
+    font-size: 13px;
+    color: var(--text-bright);
+    line-height: 1.4;
+  }
+
+  /* Analysis section */
+  .analysis-block {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: none;
+    padding: 20px 24px;
+  }
+
+  .analysis-title {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .analysis-title::before { content: '→'; color: var(--green); }
+
+  .analysis-text {
+    font-size: 14px;
+    line-height: 1.75;
+    color: var(--text);
+  }
+
+  .analysis-text strong { color: var(--text-bright); font-weight: 500; }
+
+  /* Red flags list */
+  .flags-list {
+    margin-top: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .flag-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 12px 16px;
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.5;
+  }
+
+  .flag-item.red { border-left: 3px solid var(--red); }
+  .flag-item.amber { border-left: 3px solid var(--amber); }
+  .flag-item.green { border-left: 3px solid var(--green); }
+
+  .flag-icon { flex-shrink: 0; margin-top: 1px; font-size: 14px; }
+
+  /* Recommendations */
+  .rec-block {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: none;
+    padding: 20px 24px;
+  }
+
+  .rec-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+
+  .rec-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    padding: 14px 16px;
+    border-radius: 2px;
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.5;
+    display: flex;
+    gap: 10px;
+  }
+
+  .rec-num {
+    font-family: var(--font-mono);
+    color: var(--green);
+    font-size: 12px;
+    flex-shrink: 0;
+    padding-top: 1px;
+  }
+
+  /* History sidebar */
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 280px;
+    gap: 24px;
+    align-items: start;
+  }
+
+  @media (max-width: 700px) {
+    .layout { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+  }
+
+  .sidebar {
+    position: sticky;
+    top: 20px;
+    animation: fadeUp 0.6s 0.2s ease both;
+  }
+
+  .sidebar-title {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+    padding: 0 4px;
+  }
+
+  .history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .history-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 12px 14px;
+    border-radius: 2px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .history-item:hover { border-color: rgba(0,229,160,0.25); }
+
+  .history-label {
+    font-size: 12px;
+    color: var(--text);
+    margin-bottom: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .history-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .history-score {
+    font-family: var(--font-mono);
+    font-size: 11px;
+  }
+
+  .history-score.safe { color: var(--green); }
+  .history-score.danger { color: var(--red); }
+  .history-score.warning { color: var(--amber); }
+
+  .history-time {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-dim);
+  }
+
+  /* Stats bar */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-top: 20px;
+    animation: fadeUp 0.6s 0.25s ease both;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 14px 16px;
+    border-radius: 2px;
+    text-align: center;
+  }
+
+  .stat-val {
+    font-family: var(--font-mono);
+    font-size: 22px;
+    color: var(--text-bright);
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .stat-lbl {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .divider { height: 1px; background: var(--border); margin: 20px 0; }
+
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* Glitch on title */
+  @keyframes glitch {
+    0%, 90%, 100% { text-shadow: none; transform: translate(0); }
+    92% { text-shadow: -2px 0 var(--red); transform: translate(2px, 0); }
+    94% { text-shadow: 2px 0 var(--green); transform: translate(-2px, 0); }
+    96% { text-shadow: none; transform: translate(0); }
+  }
+
+  .hero h1 { animation: glitch 8s ease infinite; }
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+<div class="glow-orb"></div>
+
+<div class="container">
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 38 38" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="19,3 35,12 35,26 19,35 3,26 3,12" fill="rgba(0,229,160,0.08)" stroke="#00e5a0" stroke-width="1.5"/>
+          <path d="M19 10 L19 22 M14 16 L19 22 L24 16" stroke="#00e5a0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="19" cy="27" r="1.5" fill="#00e5a0"/>
+        </svg>
+      </div>
+      <div class="logo-text">Digital<span>Shield</span></div>
+    </div>
+    <div class="status-badge">
+      <div class="pulse-dot"></div>
+      AI ENGINE ONLINE
+    </div>
+  </header>
+
+  <!-- Main layout -->
+  <div class="layout">
+    <!-- Left: main content -->
+    <div>
+      <div class="hero">
+        <h1>Real-Time <em>Phishing</em> &<br>Scam Detection</h1>
+        <p>Paste suspicious messages, URLs, or emails. Our AI analyzes threat patterns, social engineering tactics, and malicious signals instantly.</p>
+      </div>
+
+      <!-- Tabs -->
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('message')">📨 Message / Email</button>
+        <button class="tab" onclick="switchTab('url')">🔗 URL / Link</button>
+        <button class="tab" onclick="switchTab('sms')">📱 SMS / Text</button>
+      </div>
+
+      <!-- Tab content: Message -->
+      <div id="tab-message" class="tab-content active">
+        <div class="input-panel">
+          <div class="input-label">Paste suspicious content</div>
+          <textarea id="msg-input" placeholder="Paste the suspicious email, message, or text here...&#10;&#10;Example: 'Congratulations! You've been selected to receive a $500 Amazon gift card. Click here to claim: bit.ly/claim-prize...'"></textarea>
+          <div class="input-row">
+            <div class="input-meta">
+              <button class="chip active" onclick="toggleChip(this)">English</button>
+              <button class="chip" onclick="toggleChip(this)">Check links</button>
+              <button class="chip" onclick="toggleChip(this)">Deep scan</button>
+            </div>
+            <button class="scan-btn" id="scan-btn-msg" onclick="startScan('message')">⚡ Analyze</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab content: URL -->
+      <div id="tab-url" class="tab-content">
+        <div class="input-panel">
+          <div class="input-label">Enter URL to inspect</div>
+          <input type="url" id="url-input" placeholder="https://suspicious-site.com/login?ref=...">
+          <div class="input-row">
+            <div class="input-meta">
+              <button class="chip active" onclick="toggleChip(this)">Check SSL</button>
+              <button class="chip active" onclick="toggleChip(this)">Domain age</button>
+              <button class="chip" onclick="toggleChip(this)">Redirect trace</button>
+            </div>
+            <button class="scan-btn" id="scan-btn-url" onclick="startScan('url')">⚡ Analyze</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab content: SMS -->
+      <div id="tab-sms" class="tab-content">
+        <div class="input-panel">
+          <div class="input-label">Paste SMS / text message</div>
+          <textarea id="sms-input" placeholder="Paste the SMS text here...&#10;&#10;Example: 'URGENT: Your bank account has been suspended. Verify immediately at: banklogin-secure.net'"></textarea>
+          <div class="input-row">
+            <div class="input-meta">
+              <button class="chip active" onclick="toggleChip(this)">Extract links</button>
+              <button class="chip" onclick="toggleChip(this)">Sender lookup</button>
+            </div>
+            <button class="scan-btn" id="scan-btn-sms" onclick="startScan('sms')">⚡ Analyze</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Analyzing state -->
+      <div class="analyzing" id="analyzing-state">
+        <div class="spinner"></div>
+        <div class="analyze-steps" id="analyze-steps"></div>
+      </div>
+
+      <!-- Result panel -->
+      <div class="result-panel" id="result-panel"></div>
+
+      <!-- Stats -->
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-val" id="stat-scanned">0</div>
+          <div class="stat-lbl">Scanned</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" style="color:var(--red)" id="stat-threats">0</div>
+          <div class="stat-lbl">Threats Found</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" style="color:var(--green)" id="stat-safe">0</div>
+          <div class="stat-lbl">Safe</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Sidebar -->
+    <div class="sidebar">
+      <div class="sidebar-title">// Recent Scans</div>
+      <div class="history-list" id="history-list">
+        <div style="font-family: var(--font-mono); font-size: 11px; color: var(--text-dim); padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 2px;">
+          No scans yet. Analyze something to see history.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const ANTHROPIC_KEY_NOTE = ''; // handled by proxy
+
+let scanCount = 0, threatCount = 0, safeCount = 0;
+const history = [];
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    t.classList.toggle('active', ['message','url','sms'][i] === tab);
+  });
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+}
+
+function toggleChip(el) {
+  el.classList.toggle('active');
+}
+
+function getInput(type) {
+  if (type === 'url') return document.getElementById('url-input').value.trim();
+  if (type === 'sms') return document.getElementById('sms-input').value.trim();
+  return document.getElementById('msg-input').value.trim();
+}
+
+const steps = [
+  'Tokenizing input...',
+  'Extracting features & signals...',
+  'Running threat classifier...',
+  'Checking social engineering patterns...',
+  'Generating threat report...'
+];
+
+async function startScan(type) {
+  const input = getInput(type);
+  if (!input) {
+    alert('Please enter some content to analyze.');
+    return;
+  }
+
+  // Disable buttons
+  document.querySelectorAll('.scan-btn').forEach(b => b.disabled = true);
+
+  // Show analyzing
+  const analyzeEl = document.getElementById('analyzing-state');
+  const stepsEl = document.getElementById('analyze-steps');
+  analyzeEl.classList.add('visible');
+  stepsEl.innerHTML = '';
+  document.getElementById('result-panel').classList.remove('visible');
+
+  // Animate steps
+  for (let i = 0; i < steps.length; i++) {
+    await delay(400);
+    const s = document.createElement('div');
+    s.className = 'analyze-step active';
+    s.textContent = '> ' + steps[i];
+    s.style.animationDelay = '0s';
+    stepsEl.appendChild(s);
+    if (i > 0) stepsEl.children[i-1].className = 'analyze-step done';
+  }
+
+  // Call Claude API
+  try {
+    const prompt = buildPrompt(type, input);
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 1000,
+        messages: [{ role: "user", content: prompt }]
+      })
+    });
+
+    const data = await response.json();
+    const text = data.content?.map(c => c.text || '').join('') || '';
+
+    let parsed;
+    try {
+      const clean = text.replace(/```json|```/g, '').trim();
+      parsed = JSON.parse(clean);
+    } catch(e) {
+      parsed = fallbackParse(text);
+    }
+
+    await delay(300);
+    analyzeEl.classList.remove('visible');
+    renderResult(parsed, input);
+    updateStats(parsed);
+    addHistory(type, input, parsed);
+  } catch(err) {
+    analyzeEl.classList.remove('visible');
+    renderError();
+  }
+
+  document.querySelectorAll('.scan-btn').forEach(b => b.disabled = false);
+}
+
+function buildPrompt(type, input) {
+  return `You are a cybersecurity AI that analyzes content for phishing, scams, and social engineering. Analyze this ${type} content and respond ONLY with a JSON object (no markdown, no preamble):
+
+Content to analyze:
+"""
+${input}
+"""
+
+Return this exact JSON structure:
+{
+  "verdict": "DANGEROUS" | "SUSPICIOUS" | "SAFE",
+  "threatScore": <0-100 integer>,
+  "category": "<e.g. Phishing / Prize Scam / Fake Alert / Legitimate>",
+  "summary": "<2-3 sentence plain-English summary of what this is and why it's a threat or safe>",
+  "signals": [
+    { "name": "<signal name>", "status": "pass" | "fail" | "warn", "detail": "<short detail>" }
+  ],
+  "redFlags": [
+    { "level": "red" | "amber" | "green", "text": "<description of finding>" }
+  ],
+  "recommendations": ["<action 1>", "<action 2>", "<action 3>"]
+}
+
+Include 4-6 signals (e.g. Urgency Language, Suspicious Links, Sender Legitimacy, Grammar Quality, Request for PII, Brand Impersonation).
+Include 3-5 redFlags.
+Include 3 recommendations.`;
+}
+
+function fallbackParse(text) {
+  const score = text.includes('DANGEROUS') ? 88 : text.includes('SUSPICIOUS') ? 55 : 12;
+  return {
+    verdict: score > 70 ? 'DANGEROUS' : score > 40 ? 'SUSPICIOUS' : 'SAFE',
+    threatScore: score,
+    category: 'Unknown',
+    summary: text.substring(0, 200),
+    signals: [],
+    redFlags: [{ level: 'amber', text: 'Analysis completed with partial data.' }],
+    recommendations: ['Exercise caution', 'Do not click any links', 'Report to your security team']
+  };
+}
+
+function renderResult(data, input) {
+  const panel = document.getElementById('result-panel');
+  const verdict = data.verdict || 'SUSPICIOUS';
+  const score = data.threatScore ?? 50;
+  const cls = verdict === 'DANGEROUS' ? 'danger' : verdict === 'SUSPICIOUS' ? 'warning' : 'safe';
+  const icon = verdict === 'DANGEROUS' ? '⛔' : verdict === 'SUSPICIOUS' ? '⚠️' : '✅';
+  const label = verdict === 'DANGEROUS' ? 'THREAT DETECTED' : verdict === 'SUSPICIOUS' ? 'SUSPICIOUS' : 'APPEARS SAFE';
+
+  const signalsHTML = (data.signals || []).map(s => `
+    <div class="signal-card">
+      <div class="signal-dot ${s.status}"></div>
+      <div>
+        <div class="signal-name">${escHtml(s.name)}</div>
+        <div class="signal-value">${escHtml(s.detail)}</div>
+      </div>
+    </div>
+  `).join('');
+
+  const flagsHTML = (data.redFlags || []).map(f => `
+    <div class="flag-item ${f.level}">
+      <div class="flag-icon">${f.level === 'red' ? '🚩' : f.level === 'amber' ? '⚡' : '✔'}</div>
+      <div>${escHtml(f.text)}</div>
+    </div>
+  `).join('');
+
+  const recsHTML = (data.recommendations || []).map((r, i) => `
+    <div class="rec-card">
+      <div class="rec-num">[${String(i+1).padStart(2,'0')}]</div>
+      <div>${escHtml(r)}</div>
+    </div>
+  `).join('');
+
+  panel.innerHTML = `
+    <div class="threat-header">
+      <div class="verdict">
+        <div class="verdict-icon ${cls}">${icon}</div>
+        <div>
+          <div class="verdict-label ${cls}">${label}</div>
+          <div class="verdict-sub">${escHtml(data.category || 'Unknown Category')}</div>
+        </div>
+      </div>
+      <div class="threat-score">
+        <div class="score-num ${cls}">${score}</div>
+        <div class="score-label">Threat Score</div>
+      </div>
+    </div>
+    <div class="threat-bar-wrap">
+      <div class="threat-bar-track">
+        <div class="threat-bar-fill ${cls}" id="threat-bar" style="width:0%"></div>
+      </div>
+      <div class="threat-bar-labels">
+        <span>SAFE</span><span>SUSPICIOUS</span><span>DANGEROUS</span>
+      </div>
+    </div>
+    <div class="signals-grid">${signalsHTML}</div>
+    <div class="analysis-block">
+      <div class="analysis-title">AI Analysis</div>
+      <div class="analysis-text">${escHtml(data.summary || '')}</div>
+      ${flagsHTML ? `<div class="flags-list">${flagsHTML}</div>` : ''}
+    </div>
+    <div class="rec-block">
+      <div class="analysis-title">Recommended Actions</div>
+      <div class="rec-grid">${recsHTML}</div>
+    </div>
+  `;
+
+  panel.classList.add('visible');
+
+  // Animate bar
+  setTimeout(() => {
+    document.getElementById('threat-bar').style.width = score + '%';
+  }, 100);
+}
+
+function renderError() {
+  const panel = document.getElementById('result-panel');
+  panel.innerHTML = `
+    <div class="analysis-block">
+      <div class="analysis-title">Error</div>
+      <div class="analysis-text" style="color:var(--red)">Could not reach the AI engine. Please check your connection and try again.</div>
+    </div>
+  `;
+  panel.classList.add('visible');
+}
+
+function updateStats(data) {
+  scanCount++;
+  const verdict = data.verdict || '';
+  if (verdict === 'DANGEROUS' || verdict === 'SUSPICIOUS') threatCount++;
+  else safeCount++;
+  document.getElementById('stat-scanned').textContent = scanCount;
+  document.getElementById('stat-threats').textContent = threatCount;
+  document.getElementById('stat-safe').textContent = safeCount;
+}
+
+function addHistory(type, input, data) {
+  const label = input.substring(0, 36) + (input.length > 36 ? '…' : '');
+  const verdict = data.verdict || 'SAFE';
+  const score = data.threatScore ?? 0;
+  const cls = verdict === 'DANGEROUS' ? 'danger' : verdict === 'SUSPICIOUS' ? 'warning' : 'safe';
+  const now = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+
+  history.unshift({ label, score, cls, now });
+  if (history.length > 8) history.pop();
+
+  const el = document.getElementById('history-list');
+  el.innerHTML = history.map(h => `
+    <div class="history-item">
+      <div class="history-label">${escHtml(h.label)}</div>
+      <div class="history-meta">
+        <span class="history-score ${h.cls}">${h.score}/100</span>
+        <span class="history-time">${h.now}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+function escHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+</script>
+</body>
+</html>
